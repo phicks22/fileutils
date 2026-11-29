@@ -1,0 +1,12 @@
+[package]
+name = "fu-bson"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+bson = { version = "3.1.0", features = ["serde", "serde_json-1"] }
+serde_json = "1.0"
+fu-core = { path = "../fu-core" }
+
+[dev-dependencies]
+tempfile = "3.27.0"

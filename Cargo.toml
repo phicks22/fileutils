@@ -1,0 +1,17 @@
+[workspace]
+members = [
+    "crates/fu-core",
+    "crates/fu-bson",
+    "crates/fu-cli",
+    "crates/fu-parquet",
+]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.100.0"
+
+[profile.release]
+opt-level = 3
