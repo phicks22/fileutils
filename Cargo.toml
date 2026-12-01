@@ -12,7 +12,8 @@ version = "0.1.0"
 edition = "2024"
 license = "MIT"
 rust-version = "1.100.0"
-repository = "https://codeberg.org/phicks-it/fileutils"
+repository = "https://github.com/phicks22/fileutils"
+homepage = "https://codeberg.org/phicks-it/fileutils"
 
 [profile.release]
 opt-level = 3
