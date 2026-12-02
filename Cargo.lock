@@ -809,7 +809,7 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
 name = "fileutils"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "assert_cmd",
  "clap",
@@ -884,7 +884,7 @@ dependencies = [
 
 [[package]]
 name = "fu-bson"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "bson",
  "fu-core",
@@ -894,14 +894,14 @@ dependencies = [
 
 [[package]]
 name = "fu-core"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
 name = "fu-parquet"
-version = "0.1.0"
+version = "0.1.2"
 dependencies = [
  "fu-core",
  "polars",
