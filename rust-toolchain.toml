@@ -1,4 +1,4 @@
 [toolchain]
 channel = "1.100"
 profile = "minimal"
-components = ["cargo", "rustc", "clippy", "rustfmt"] 
+components = ["cargo", "rustc", "clippy", "rustfmt", "mdbook"]
