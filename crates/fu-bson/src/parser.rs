@@ -22,8 +22,7 @@ impl BsonParser {
     /// Read BSON file to BSON Document.
     pub fn load(&self) -> Result<Document, FuError> {
         let mut file: File = self.read_file()?;
-        let doc = Document::from_reader(&mut file)
-            .map_err(|e| FuError::BsonError { e: e.to_string() })?;
+        let doc = Document::from_reader(&mut file).map_err(|e| FuError::BsonError { e: e.to_string() })?;
         Ok(doc)
     }
 
@@ -33,54 +32,35 @@ impl BsonParser {
         let mut reader = BufReader::new(file);
         let mut buf = Vec::new();
 
-        loop {
-            let mut len_bytes = [0u8; 4];
-            // read the first byte alone so a clean end of file can be told
-            // apart from a length prefix that was cut short
-            match reader.read(&mut len_bytes[..1]) {
-                Ok(0) => return Ok(None),
-                Ok(_) => {}
-                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-                Err(e) => return Err(FuError::BsonError { e: e.to_string() }),
-            }
-            match reader.read_exact(&mut len_bytes[1..]) {
-                Ok(()) => {}
-                Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => {
-                    return Err(FuError::InvalidBson(InvalidBsonReason::BadLength(
-                        "truncated document length".to_string(),
-                    )));
-                }
-                Err(e) => return Err(FuError::BsonError { e: e.to_string() }),
-            }
-
-            // BSON docs must have more than 4 bytes
-            // check before casting: a negative i32 would wrap to a huge usize
-            let len = i32::from_le_bytes(len_bytes);
-            if len < 5 || len < 0 {
-                return Err(FuError::InvalidBson(InvalidBsonReason::BadLength(
-                    "bad document length".to_string(),
-                )));
-            }
-            let len = len as usize;
-
-            buf.clear();
-            buf.extend_from_slice(&len_bytes);
-            buf.resize(len, 0);
-            reader
-                .read_exact(&mut buf[4..])
-                .map_err(|e| FuError::BsonError { e: e.to_string() })?;
-
+        while read_next_raw(&mut reader, &mut buf)? {
             let raw = RawDocument::from_bytes(&buf)
                 .map_err(|e| FuError::InvalidBson(InvalidBsonReason::BadContent(e.to_string())))?;
 
             let field_value = raw.get_str(field);
             if field_value.ok() == Some(value) {
-                let doc = Document::try_from(raw).map_err(|e| {
-                    FuError::InvalidBson(InvalidBsonReason::BadContent(e.to_string()))
-                })?;
+                let doc = Document::try_from(raw)
+                    .map_err(|e| FuError::InvalidBson(InvalidBsonReason::BadContent(e.to_string())))?;
                 return Ok(Some(doc));
             }
         }
+
+        Ok(None)
+    }
+
+    /// read the first n documents, or every document when n is None
+    pub fn head(&self, n: Option<usize>) -> Result<Vec<Document>, FuError> {
+        let file: File = self.read_file()?;
+        let mut reader = BufReader::new(file);
+        let mut buf = Vec::new();
+        let mut docs = Vec::new();
+
+        while n.is_none_or(|n| docs.len() < n) && read_next_raw(&mut reader, &mut buf)? {
+            let doc = Document::from_reader(buf.as_slice())
+                .map_err(|e| FuError::InvalidBson(InvalidBsonReason::BadContent(e.to_string())))?;
+            docs.push(doc);
+        }
+
+        Ok(docs)
     }
 
     /// open a bson file
@@ -91,6 +71,50 @@ impl BsonParser {
 
         Ok(file)
     }
+}
+
+/// read the next length-prefixed document into buf.
+/// returns false on a clean end of file
+fn read_next_raw<R: Read>(reader: &mut R, buf: &mut Vec<u8>) -> Result<bool, FuError> {
+    let mut len_bytes = [0u8; 4];
+    // read the first byte alone so a clean end of file can be told
+    // apart from a length prefix that was cut short
+    loop {
+        match reader.read(&mut len_bytes[..1]) {
+            Ok(0) => return Ok(false),
+            Ok(_) => break,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(FuError::BsonError { e: e.to_string() }),
+        }
+    }
+    match reader.read_exact(&mut len_bytes[1..]) {
+        Ok(()) => {},
+        Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => {
+            return Err(FuError::InvalidBson(InvalidBsonReason::BadLength(
+                "truncated document length".to_string(),
+            )));
+        },
+        Err(e) => return Err(FuError::BsonError { e: e.to_string() }),
+    }
+
+    // BSON docs must have more than 4 bytes
+    // check before casting: a negative i32 would wrap to a huge usize
+    let len = i32::from_le_bytes(len_bytes);
+    if len < 5 {
+        return Err(FuError::InvalidBson(InvalidBsonReason::BadLength(
+            "bad document length".to_string(),
+        )));
+    }
+    let len = len as usize;
+
+    buf.clear();
+    buf.extend_from_slice(&len_bytes);
+    buf.resize(len, 0);
+    reader
+        .read_exact(&mut buf[4..])
+        .map_err(|e| FuError::BsonError { e: e.to_string() })?;
+
+    Ok(true)
 }
 
 #[cfg(test)]
@@ -158,10 +182,7 @@ mod tests {
     fn get_document_finds_later_match() {
         let b = doc! { "name": "b", "n": 1 };
         let file = write_docs(&[doc! { "name": "a" }, b.clone()]);
-        assert_eq!(
-            parser_for(&file).get_document("name", "b").unwrap(),
-            Some(b)
-        );
+        assert_eq!(parser_for(&file).get_document("name", "b").unwrap(), Some(b));
     }
 
     #[test]
@@ -228,6 +249,44 @@ mod tests {
         bytes.truncate(bytes.len() - 2);
         let file = write_bytes(&bytes);
         assert!(parser_for(&file).get_document("name", "a").is_err());
+    }
+
+    #[test]
+    fn head_reads_all_documents() {
+        let docs = [doc! { "name": "a" }, doc! { "name": "b" }, doc! { "name": "c" }];
+        let file = write_docs(&docs);
+        assert_eq!(parser_for(&file).head(None).unwrap(), docs.to_vec());
+    }
+
+    #[test]
+    fn head_stops_after_n() {
+        let docs = [doc! { "name": "a" }, doc! { "name": "b" }, doc! { "name": "c" }];
+        let file = write_docs(&docs);
+        assert_eq!(parser_for(&file).head(Some(2)).unwrap(), docs[..2].to_vec());
+    }
+
+    #[test]
+    fn head_does_not_read_past_n() {
+        let mut bytes = Vec::new();
+        doc! { "name": "a" }.to_writer(&mut bytes).unwrap();
+        bytes.extend_from_slice(&[0x10, 0x00]);
+        let file = write_bytes(&bytes);
+        assert_eq!(parser_for(&file).head(Some(1)).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn head_empty_file_is_empty() {
+        let file = write_bytes(&[]);
+        assert!(parser_for(&file).head(None).unwrap().is_empty());
+    }
+
+    #[test]
+    fn head_rejects_truncated_body() {
+        let mut bytes = Vec::new();
+        doc! { "name": "a" }.to_writer(&mut bytes).unwrap();
+        bytes.truncate(bytes.len() - 2);
+        let file = write_bytes(&bytes);
+        assert!(parser_for(&file).head(None).is_err());
     }
 
     #[test]
