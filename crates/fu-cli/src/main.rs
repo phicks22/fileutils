@@ -52,6 +52,18 @@ struct ViewParquetArgs {
     /// Path to parquet file
     file: PathBuf,
 
+    /// View a slice of the parquet table
+    #[arg(long, short, value_name = "VIEW")]
+    view: bool,
+
+    /// Row index for which to start the view
+    #[arg(long, short, value_name = "START", default_value_t = 0, requires = "view")]
+    start: i64,
+
+    /// The number of rows to view
+    #[arg(long, short, value_name = "NROWS", default_value_t = 5, requires = "view")]
+    n_rows: u32,
+
     /// Apply to print the columns.
     #[arg(long, value_name = "VIEW-COLUMNS")]
     view_columns: bool,
@@ -92,6 +104,11 @@ fn run_view_parquet(args: &ViewParquetArgs) -> Result<(), FuError> {
     let parser = ParquetParser {
         path: args.file.clone(),
     };
+
+    if args.view {
+        let df = parser.head(args.start, args.n_rows)?;
+        println!("{}", df)
+    }
 
     if args.view_columns {
         let schema = parser.get_columns()?;
