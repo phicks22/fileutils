@@ -10,5 +10,5 @@ search.use-boolean-and = true
 default-theme = "ayu"
 preferred-dark-theme = "ayu"
 
-[processor.toc]
+[preprocessor.toc]
 command = "mdbook-toc"
