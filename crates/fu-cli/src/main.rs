@@ -34,16 +34,16 @@ struct ViewBsonArgs {
     /// Path to BSON file
     file: PathBuf,
 
-    /// A key in the BSON file
+    /// Value that KEY must equal in the matching document
     #[arg(long, short, value_name = "ENTRY", requires = "key")]
     entry: Option<String>,
 
-    /// The key that ENTRY is stored under
-    #[arg(long, value_name = "KEY", requires = "entry")]
+    /// Field name to match ENTRY against
+    #[arg(long, short, value_name = "KEY", requires = "entry")]
     key: Option<String>,
 
-    /// Inspect the top N elements
-    #[arg(short, value_name = "N")]
+    /// Print only the first N documents (default: all)
+    #[arg(short, value_name = "N", conflicts_with = "key")]
     n: Option<usize>,
 }
 
@@ -92,8 +92,12 @@ fn run_view_bson(args: &ViewBsonArgs) -> Result<(), FuError> {
             Some(doc) => {
                 let doc_str = doc_to_string(&doc)?;
                 println!("{}", doc_str)
-            }
+            },
             None => println!("Document not found"),
+        }
+    } else {
+        for doc in parser.head(args.n)? {
+            println!("{}", doc_to_string(&doc)?)
         }
     }
 
@@ -140,6 +144,6 @@ fn main() -> ExitCode {
         Err(err) => {
             eprintln!("Error: {err}");
             ExitCode::FAILURE
-        }
+        },
     }
 }
