@@ -1,0 +1,14 @@
+[book]
+title = "fileutils"
+authors = ["Parker Hicks"]
+language = "en"
+src = "src"
+
+[output.html]
+git-repository-url = "https://codeberg.org/phicks-it/fileutils"
+search.use-boolean-and = true
+default-theme = "ayu"
+preferred-dark-theme = "ayu"
+
+[processor.toc]
+command = "mdbook-toc"
