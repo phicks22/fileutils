@@ -26,3 +26,8 @@ but those are currently few and far between. I will add functionalities as my an
 actions increases over time.
 
 I hope this tool will calm your nervous system as it has done for me.
+
+Currently supported file types:
+
+- parquet
+- BSON
