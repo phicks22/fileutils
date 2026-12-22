@@ -2,6 +2,8 @@
 
 ## Pre-built binaries
 
+Binaries are currently build and hosted at [https://github.com/phicks22/fileutils/releases](https://github.com/phicks22/fileutils/releases).
+
 ### Installer scripts
 
 #### macOS and Linux:
